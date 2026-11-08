@@ -2710,7 +2710,7 @@ class Flight:
 #we need r0
     def u_dot_parachute(self, t, u, post_processing=False):
         Cd = 2.2 #function of angle of attack, but we will assume it is constant for now
-        C_roll, C_pitch, C_n = [0,0,0] #function of idfk, but we will assume it is constant for now
+        C_roll, C_pitch, C_n = [2,2,0] #function of idfk, but we will assume it is constant for now
 
         #print("state vector: ", np.round(u, 2))
         _, _, z, vx, vy, vz, e0, e1, e2, e3, omega1, omega2, omega3 = u
@@ -2754,7 +2754,7 @@ class Flight:
         Gf = R_ub.transpose @ Vector([0, 0, -self.env.gravity.get_value_opt(z) * mpl])
         Gm = Vector([0, 0, zpl]).cross(Gf)
 
-        Wu = Vector([self.env.wind_velocity_x.get_value_opt(z), self.env.wind_velocity_y.get_value_opt(z), 0]) #wind vector in inertial frame
+        Wu = ( Vector([self.env.wind_velocity_x.get_value_opt(z), self.env.wind_velocity_y.get_value_opt(z), 0])) #wind vector in inertial frame
         Va = Vbody - R_ub.transpose @ Wu
         q = .5 * rho * (abs(Va))**2
         S0 = math.pi * R0**2
