@@ -2760,12 +2760,8 @@ class Flight:
         Fbody = Drag + G
         print("drag force:", np.round(Drag,2))
         print("gravity force:", np.round(G,2))
+
         
-        Vdot = Vector([Fbody.x / (mpl), Fbody.y / (mpl), Fbody.z / (mpl)])
-        ax, ay, az = R_ub @ (Vdot + Vector([0, 0, 0]))#Vector([omega1, omega2, omega3]).cross(Vbody)) #body/reference frame coupling
-        F = R_ub @ Fbody
-
-
         # Add coriolis acceleration
         _, w_earth_y, w_earth_z = self.env.earth_rotation_vector
         ax -= 2 * (vz * w_earth_y - vy * w_earth_z)
