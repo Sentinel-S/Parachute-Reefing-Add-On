@@ -2710,8 +2710,9 @@ class Flight:
 #we need r0
     def u_dot_parachute(self, t, u, post_processing=False):
         Cd = 2.2 #function of angle of attack, but we will assume it is constant for now
-        C_roll, C_pitch, C_n = [.1,.2,.3] #function of idfk, but we will assume it is constant for now
+        C_roll, C_pitch, C_n = [0,0,0] #function of idfk, but we will assume it is constant for now
 
+        #print("state vector: ", np.round(u, 2))
         _, _, z, vx, vy, vz, e0, e1, e2, e3, omega1, omega2, omega3 = u
         e = [e0, e1, e2, e3]
 
@@ -2721,8 +2722,8 @@ class Flight:
         Ixx = 9 + zpl**2 * mpl #same as Iyy
         Izz = .06
         epsilon = .83
-        R0 = 2.4/2 #flippin
-        Rp = (2/3) * R0
+        R0 = (244/2)/100 #flippin
+        Rp = R0#(2/3) * R0
         rho = self.env.density.get_value_opt(z)
         ma = .5 * (4/3) * math.pi * rho * Rp**3 * epsilon #mass of air in parachute
 
@@ -2750,31 +2751,63 @@ class Flight:
         Vbody = R_ub.transpose @ Vector([vx, vy, vz])
 
         #forces
-        G = R_ub.transpose @ Vector([0, 0, -self.env.gravity.get_value_opt(z) * mpl])
+        Gf = R_ub.transpose @ Vector([0, 0, -self.env.gravity.get_value_opt(z) * mpl])
+        Gm = Vector([0, 0, zpl]).cross(Gf)
+
         Wu = Vector([self.env.wind_velocity_x.get_value_opt(z), self.env.wind_velocity_y.get_value_opt(z), 0]) #wind vector in inertial frame
         Va = Vbody - R_ub.transpose @ Wu
         q = .5 * rho * (abs(Va))**2
         S0 = math.pi * R0**2
         Drag = -1 * Cd * q * S0 * Va / abs(Va) #the article omits the negative sign, but like it doesn't work
+        Maero = Vector([C_roll, C_pitch, C_n]) * (2 * q * S0 * R0)  #aerodynamic moments in body frame
         
-        Fbody = Drag + G
-        print("drag force:", np.round(Drag,2))
-        print("gravity force:", np.round(G,2))
+        Fbody = Drag + Gf
+        M = Maero + Gm
+        
+        #print("drag moment:", np.round(Maero,2))
+        #print("gravity moment:", np.round(Gm,2))
+        
 
-        
+        qdot = ((mpl+a11)*M.y - (Kpl+a15)*Fbody.x + (Kpl+a15)*(a33-a11)*omega1*omega2 + (Kpl+a15)**2*omega3*omega1 - (mpl+a11)*(Ixx+a44-Izz-a66)*omega1*omega3 + (mpl+a11)*(a33-a11)*vx*omega3) / ((mpl+a11)*(Ixx+a44) - (Kpl+a15)**2)
+        pdot = ((mpl+a33)*M.x + (Kpl+a15)*Fbody.y + (mpl+a33)*(Kpl+a15)*vx*omega2 - (Kpl+a15)*(mpl+a11)*vx*omega3 + ((mpl+a33)*(Ixx+a44-Izz-a66) - (Kpl+a15)**2)*omega2*omega3 - (mpl+a33)*(a33-a11)*vy*vz) / ((mpl+a33)*(Ixx+a44) - (Kpl+a15)**2)
+        udot = (Fbody.x + (mpl+a11)*vy*omega3 - (mpl+a33)*vz*omega2 - (Kpl+a15)*(omega3*omega1+qdot)) / (mpl+a11)
+        vdot = (Fbody.y - (mpl+a11)*vx*omega3 + (mpl+a33)*vz*omega1 - (Kpl+a15)*(omega2*omega3-pdot)) / (mpl+a33)
+        wdot = (Fbody.z - (mpl+a11)*(vz*omega1-vx*omega2) + (Kpl+a15)*(omega1**2+omega2**2)) / (mpl+a33)
+        rdot = M.z / (Izz+a66)
+
+        DOF6_derivative = [udot, vdot, wdot, pdot, qdot, rdot]
+        #print("6DOF derivative:", np.round(DOF6_derivative, 2))
+
+        Vdot = Vector([udot, vdot, wdot])
+        ax, ay, az = R_ub @ (Vdot + Vector([0, 0, 0]))#Vector([omega1, omega2, omega3]).cross(Vbody)) #body/reference frame coupling
+        F = R_ub @ Fbody
+
+        omegadot1 = pdot
+        omegadot2 = qdot
+        omegadot3 = rdot
+
+        e_dot = [
+            0.5 * (-omega1 * e[1] - omega2 * e[2] - omega3 * e[3]),
+            0.5 * (omega1 * e[0] + omega3 * e[2] - omega2 * e[3]),
+            0.5 * (omega2 * e[0] - omega3 * e[1] + omega1 * e[3]),
+            0.5 * (omega3 * e[0] + omega2 * e[1] - omega1 * e[2]),
+        ]
+
+
         # Add coriolis acceleration
         _, w_earth_y, w_earth_z = self.env.earth_rotation_vector
         ax -= 2 * (vz * w_earth_y - vy * w_earth_z)
         ay -= 2 * (vx * w_earth_z)
         az -= 2 * (-vx * w_earth_y)
         #print("velocity down, time, acceleration down:", vz, t, az)
-        print(" velocity down is", vz)
+        print(" velocity down at time:", t, "is", vz)
+        
         if post_processing:
             self.__post_processed_variables.append(
-                [t, ax, ay, az, 0, 0, 0, F.x, F.y, F.z, 0, 0, 0, 0]
+                [t, ax, ay, az, omegadot1, omegadot2, omegadot3, Fbody.x, Fbody.y, Fbody.z, M.x, M.y, M.z, 0]
             )
 
-        return [vx, vy, vz, ax, ay, az, 0, 0, 0, 0, 0, 0, 0]
+        return [vx, vy, vz, ax, ay, az, e_dot[0], e_dot[1], e_dot[2], e_dot[3], omegadot1, omegadot2, omegadot3]
 
     @staticmethod
     def quaternion_to_zero_rotation(q):
