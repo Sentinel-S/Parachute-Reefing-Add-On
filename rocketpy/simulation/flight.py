@@ -2710,7 +2710,7 @@ class Flight:
 #we need r0
     def u_dot_parachute(self, t, u, post_processing=False):
         Cd = 2.2 #function of angle of attack, but we will assume it is constant for now
-        C_roll, C_pitch, C_n = [2,2,0] #function of idfk, but we will assume it is constant for now
+        C_roll, C_pitch, C_n = [.1,.1,0] #function of idfk, but we will assume it is constant for now
 
         #print("state vector: ", np.round(u, 2))
         _, _, z, vx, vy, vz, e0, e1, e2, e3, omega1, omega2, omega3 = u
@@ -2718,7 +2718,7 @@ class Flight:
 
         #mass and inertia
         mpl = self.rocket.dry_mass
-        zpl = 5 #distance of the center of mass from the 0,0,0
+        zpl = 10 #distance of the center of mass from the 0,0,0
         Ixx = 9 + zpl**2 * mpl #same as Iyy
         Izz = .06
         epsilon = .83
