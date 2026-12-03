@@ -49,7 +49,7 @@ print(R_ub.transpose @ gravity)
 
 
 
-parachute_initial_height = 500 #parachute deploys fully 50 meters later, and initially goes 20 m/s downward
+parachute_initial_height = 250 #parachute deploys fully 50 meters later, and initially goes 20 m/s downward
 parachute_radius = (244/2)/100
 parachute_drag_coefficient = 2.2
 

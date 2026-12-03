@@ -2756,6 +2756,7 @@ class Flight:
 
         Wu = ( Vector([self.env.wind_velocity_x.get_value_opt(z), self.env.wind_velocity_y.get_value_opt(z), 0])) #wind vector in inertial frame
         Va = Vbody - R_ub.transpose @ Wu
+        #print("Va:", np.round(Va, 2))
         q = .5 * rho * (abs(Va))**2
         S0 = math.pi * R0**2
         Drag = -1 * Cd * q * S0 * Va / abs(Va) #the article omits the negative sign, but like it doesn't work
